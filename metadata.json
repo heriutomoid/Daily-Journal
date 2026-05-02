@@ -1,0 +1,6 @@
+{
+  "name": "Daily Journal App",
+  "description": "A lovable daily journal app with secure login, allowing users to create, delete, and view their journal entries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

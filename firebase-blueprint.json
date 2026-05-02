@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "JournalEntry": {
+      "title": "Journal Entry",
+      "description": "A daily journal entry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "User ID of the creator"
+        },
+        "content": {
+          "type": "string",
+          "description": "The textual content of the journal entry"
+        },
+        "mood": {
+          "type": "string",
+          "description": "Optional mood indicator"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["userId", "content", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/JournalEntry"
+      },
+      "description": "User's journal entries. We use a subcollection pattern to isolate PII and user data."
+    }
+  }
+}

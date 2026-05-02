@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation for JournalEntry
+    function isValidJournalEntryCreate(data, userId) {
+      let isBasicSchemaValid = data.userId == userId
+                            && data.content is string
+                            && data.content.size() <= 50000
+                            && data.createdAt == request.time
+                            && data.updatedAt == request.time;
+                            
+      let hasMood = data.keys().hasAll(['mood']);
+      let isMoodValid = !hasMood || (data.mood is string && data.mood.size() <= 50);
+
+      let allowedSizes = hasMood ? 5 : 4;
+
+      return isBasicSchemaValid 
+          && isMoodValid 
+          && data.keys().hasAll(['userId', 'content', 'createdAt', 'updatedAt']) 
+          && data.keys().size() == allowedSizes;
+    }
+
+    function isValidJournalEntryUpdate() {
+      let affected = incoming().diff(existing()).affectedKeys();
+      let hasValidContentUpdate = !affected.hasAny(['content']) || (incoming().content is string && incoming().content.size() <= 50000);
+      let hasValidMoodUpdate = !affected.hasAny(['mood']) || (incoming().mood is string && incoming().mood.size() <= 50);
+      
+      return hasValidContentUpdate 
+          && hasValidMoodUpdate
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      match /entries/{entryId} {
+        allow read: if isOwner(userId);
+        
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+                      && isValidId(entryId)
+                      && isValidJournalEntryCreate(incoming(), userId);
+
+        allow update: if isOwner(userId)
+                      && isValidId(entryId)
+                      && isValidJournalEntryUpdate()
+                      && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'mood', 'updatedAt']);
+
+        allow delete: if isOwner(userId)
+                      && isValidId(entryId);
+      }
+    }
+  }
+}
